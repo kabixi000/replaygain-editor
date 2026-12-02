@@ -6,14 +6,41 @@
 <meta name="color-scheme" content="light dark">
 <meta name="darkreader-lock">
 <style>
+:root {
+  --page-background: Canvas;
+}
 @media (prefers-color-scheme: dark) {
+  :root {
+    --page-background: #22272e;
+  }
   body {
     color: #adbac7;
-    background-color: #22272e;
+    background-color: var(--page-background);
   }
   fieldset {
     border-color: #373e47;
   }
+}
+/* グラフを見ながら gain を調整できるよう、タグの入力欄を画面上端に追従させる。
+   グラフに重なる高さを抑えるため、項目は横に並べる。
+   display を指定すると hidden 属性 (UA の display: none) より優先されるため、hidden のものは除く */
+fieldset:not([hidden]) {
+  position: sticky;
+  top: 0;
+  z-index: 1;
+  background-color: var(--page-background);
+  /* 背景は枠線から内側にしか塗られず、legend の上半分の帯からグラフが透けるので、影で塗る */
+  box-shadow: 0 -0.75em 0 var(--page-background);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 0.5em 2em;
+}
+fieldset > p {
+  margin: 0;
+}
+fieldset > details {
+  flex-basis: 100%;
 }
 </style>
 <title>ReplayGain Editor</title>
@@ -24,7 +51,6 @@
 <h1>ReplayGain Editor</h1>
 <p>
   MP3 / FLAC / Ogg Vorbis / Opus / M4A / WAV の ReplayGain タグを編集し、元のファイルに上書き保存します。
-  ファイルの処理はブラウザ内で完結し、外部へは送信しません。
 </p>
 
 <p><button type="button" id="open" disabled>ファイルを開く</button> またはこのページにファイルをドロップ</p>
@@ -39,7 +65,6 @@
       <input name="REPLAYGAIN_TRACK_GAIN" pattern="[+\-]?\d+(\.\d+)?( ?dB)?" title="例: -6.54 dB (単位は dB と書く。Navidrome は db / DB を読まない)" placeholder="-6.54 dB" data-gain-step></label>
       <button type="button" data-gain-step-for="REPLAYGAIN_TRACK_GAIN" data-direction="1" aria-label="0.1 dB 上げる">▲</button>
       <button type="button" data-gain-step-for="REPLAYGAIN_TRACK_GAIN" data-direction="-1" aria-label="0.1 dB 下げる">▼</button>
-      (0.1 dB 刻み。入力欄では ↑↓ キーと、フォーカス中のホイールでも動く)
     </p>
     <p>
       <label>REPLAYGAIN_TRACK_PEAK<br>
@@ -68,11 +93,12 @@
       <input name="R128_ALBUM_GAIN" type="number" min="-32768" max="32767" step="1" placeholder="-1234"></label>
       <output data-db-for="R128_ALBUM_GAIN"></output>
     </p>
-    <p>
+    <details>
+      <summary>R128_*_GAIN の値について</summary>
       R128_*_GAIN は 256 で割った値が dB です (-23 LUFS 基準)。<br>
       Navidrome はこれに 5 dB を足した値を ReplayGain として扱うため、Feishin ではその値がかかります。<br>
       (ReplayGain はおよそ -18 LUFS 基準で、R128 との基準の差が 5 dB あるための換算です)
-    </p>
+    </details>
   </fieldset>
 
   <figure>
