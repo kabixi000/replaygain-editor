@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ReplayGain Editor</title>
+<script type="module" src="main.js"></script>
+</head>
+<body>
+<h1>ReplayGain Editor</h1>
+<p>
+  MP3 / FLAC / Ogg Vorbis / Opus / M4A / WAV の ReplayGain タグを編集し、元のファイルに上書き保存します。
+  ファイルの処理はブラウザ内で完結し、外部へは送信しません。
+</p>
+
+<p><button type="button" id="open" disabled>ファイルを開く</button> またはこのページにファイルをドロップ</p>
+
+<form id="editor" hidden>
+  <p>ファイル: <span id="file-name"></span> (<span id="file-format"></span>)</p>
+
+  <fieldset id="replaygain-fields">
+    <legend>ReplayGain</legend>
+    <p>
+      <label>REPLAYGAIN_TRACK_GAIN<br>
+      <input name="REPLAYGAIN_TRACK_GAIN" pattern="[+\-]?\d+(\.\d+)?( ?dB)?" title="例: -6.54 dB (単位は dB と書く。Navidrome は db / DB を読まない)" placeholder="-6.54 dB" data-gain-step></label>
+      <button type="button" data-gain-step-for="REPLAYGAIN_TRACK_GAIN" data-direction="1" aria-label="0.1 dB 上げる">▲</button>
+      <button type="button" data-gain-step-for="REPLAYGAIN_TRACK_GAIN" data-direction="-1" aria-label="0.1 dB 下げる">▼</button>
+      (0.1 dB 刻み。入力欄では ↑↓ キーと、フォーカス中のホイールでも動く)
+    </p>
+    <p>
+      <label>REPLAYGAIN_TRACK_PEAK<br>
+      <input name="REPLAYGAIN_TRACK_PEAK" pattern="\d+(\.\d+)?" placeholder="0.987654"></label>
+      <button type="button" id="measure-peak">ファイルから計算</button>
+    </p>
+    <p>
+      <label>REPLAYGAIN_ALBUM_GAIN<br>
+      <input name="REPLAYGAIN_ALBUM_GAIN" pattern="[+\-]?\d+(\.\d+)?( ?dB)?" title="例: -6.54 dB (単位は dB と書く。Navidrome は db / DB を読まない)" placeholder="-6.54 dB"></label>
+    </p>
+    <p>
+      <label>REPLAYGAIN_ALBUM_PEAK<br>
+      <input name="REPLAYGAIN_ALBUM_PEAK" pattern="\d+(\.\d+)?" placeholder="0.987654"></label>
+    </p>
+  </fieldset>
+
+  <fieldset id="r128-fields" hidden disabled>
+    <legend>R128 (Opus)</legend>
+    <p>
+      <label>R128_TRACK_GAIN<br>
+      <input name="R128_TRACK_GAIN" type="number" min="-32768" max="32767" step="1" placeholder="-1234"></label>
+      <output data-db-for="R128_TRACK_GAIN"></output>
+    </p>
+    <p>
+      <label>R128_ALBUM_GAIN<br>
+      <input name="R128_ALBUM_GAIN" type="number" min="-32768" max="32767" step="1" placeholder="-1234"></label>
+      <output data-db-for="R128_ALBUM_GAIN"></output>
+    </p>
+    <p>
+      R128_*_GAIN は 256 で割った値が dB です (-23 LUFS 基準)。<br>
+      Navidrome はこれに 5 dB を足した値を ReplayGain として扱うため、Feishin ではその値がかかります。<br>
+      (ReplayGain はおよそ -18 LUFS 基準で、R128 との基準の差が 5 dB あるための換算です)
+    </p>
+  </fieldset>
+
+  <figure>
+    <canvas id="rms-chart" style="width: 1280px; height: 480px" hidden>RMS の推移のグラフ</canvas>
+    <figcaption>
+      RMS の推移。計算は mpv の RMS メーターと同じ (L/R 別、300 ms 矩形窓、raw RMS) で、各ピクセル幅の最大値を描画。<br>
+      gain は Navidrome + Feishin と同じ規則でかける (track → 無ければ album の順。R128 は 5 dB を足して換算。peak による上限なし)。<br>
+      <span id="rms-chart-note"></span><br>
+      <label>移動平均の窓 <input type="number" id="average-seconds" value="3" min="0" max="60" step="any"> 秒</label>
+      (L/R それぞれ、電力で平均した中心窓の RMS。0 で非表示)
+    </figcaption>
+  </figure>
+
+  <figure>
+    <canvas id="lufs-chart" style="width: 1280px; height: 480px" hidden>LUFS の推移のグラフ</canvas>
+    <figcaption>
+      LUFS の推移 (ITU-R BS.1770 / EBU R128。L/R は規格どおり電力を合算した 1 本)。gain は RMS のグラフと同じ規則でかける。<br>
+      momentary は直前 400 ms、short-term は直前 3 秒の loudness。点線は曲全体の integrated loudness (ゲート処理あり)、緑線は ReplayGain 2.0 の基準 -18 LUFS。<br>
+      <span id="lufs-chart-note"></span>
+    </figcaption>
+  </figure>
+
+  <p>空欄にして保存すると、そのタグを削除します。</p>
+  <p>
+    <button type="submit">保存</button>
+    <button type="reset">元に戻す</button>
+  </p>
+</form>
+
+<p id="status" role="status"></p>
+</body>
+</html>
